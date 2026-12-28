@@ -1,0 +1,24 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>비밀번호 입력</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#102b43;color:#152f46;font:16px/1.6 system-ui}form{background:#fff;padding:32px 28px;border-radius:14px;width:min(320px,90vw);text-align:center}h1{font-size:19px;margin:0 0 16px}input{width:100%;font-size:28px;letter-spacing:14px;text-align:center;padding:10px;border:1px solid #9fb2bf;border-radius:8px}button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:8px;background:#12786f;color:#fff;font:600 16px system-ui;cursor:pointer}p{margin:12px 0 0;font-size:14px;color:#a13d23;min-height:22px}</style></head>
+<body><form id="f"><h1>비밀번호 4자리</h1><input id="p" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="비밀번호 4자리" autofocus><button>열기</button><p id="m" role="status"></p></form>
+<script>(()=>{
+const FILE='index.bin',SALT='7+55lRadwzvCa8DJgFqf5A==',ITER=600000,LK='qd-link',SK='qd-key-'+SALT;
+const $=i=>document.getElementById(i),un=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const h=location.hash.match(/^#k=([\w-]{20,})$/);
+if(h){localStorage.setItem(LK,h[1]);history.replaceState(null,'',location.pathname+location.search)}
+const link=localStorage.getItem(LK),data=fetch(FILE).then(r=>{if(!r.ok)throw Error('load');return r.arrayBuffer()});data.catch(()=>{});
+async function open(raw){
+ const b=new Uint8Array(await data),k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},k,b.subarray(12)));
+ sessionStorage.setItem(SK,btoa(String.fromCharCode(...raw)));
+ document.open();document.write(t);document.close();
+}
+const saved=sessionStorage.getItem(SK);
+if(saved)open(un(saved)).catch(()=>sessionStorage.removeItem(SK));
+if(!link)$('m').textContent='공유받은 전체 링크로 열어 주세요.';
+$('f').onsubmit=async e=>{e.preventDefault();if(!link)return;
+ $('m').textContent='확인 중…';
+ try{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode($('p').value+':'+link),'PBKDF2',false,['deriveBits']);
+ await open(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:un(SALT),iterations:ITER},base,256)))}
+ catch(x){$('m').textContent=x.message==='load'||x instanceof TypeError?'파일을 불러오지 못했습니다. 새로고침해 주세요.':'비밀번호가 맞지 않습니다.';$('p').select()}};
+})()</script></body></html>
